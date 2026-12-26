@@ -107,6 +107,15 @@ body {
 	document.addEventListener('visibilitychange', () => document.hidden ? all.forEach((c) => c.suspend().catch(() => {})) : wake());
 	for (const e of ['touchend', 'click']) window.addEventListener(e, wake, true);
 })();
+// 켤 때 새 버전이 있으면 받아서 바로 다시 연다(처음 온 사람은 이미 새 버전이다)
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.getRegistration().then((reg) => {
+	if (!reg) return;
+	const swap = (w) => w?.state === 'installed' && w.postMessage('update');
+	const watch = (w) => { swap(w); w?.addEventListener('statechange', () => swap(w)); };
+	watch(reg.waiting || reg.installing);
+	reg.addEventListener('updatefound', () => watch(reg.installing));
+	return reg.update();
+}).catch(() => {});
 </script>
 	</head>
 	<body>
@@ -126,7 +135,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":33054420,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":33248000,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
