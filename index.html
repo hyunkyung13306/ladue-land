@@ -93,7 +93,21 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <link rel="manifest" href="index.manifest.json">
-
+<script>
+// 아이폰: 무음 모드여도 음악이 나오게 하고, 앱을 벗어나면 멈췄다가 돌아오면 잇는다
+(() => {
+	if (navigator.audioSession) navigator.audioSession.type = 'playback';
+	const Base = window.AudioContext || window.webkitAudioContext;
+	if (!Base) return;
+	const all = [];
+	window.AudioContext = class extends Base {
+		constructor(...args) { super(...args); all.push(this); }
+	};
+	const wake = () => { if (!document.hidden) all.forEach((c) => c.state !== 'running' && c.resume().catch(() => {})); };
+	document.addEventListener('visibilitychange', () => document.hidden ? all.forEach((c) => c.suspend().catch(() => {})) : wake());
+	for (const e of ['touchend', 'click']) window.addEventListener(e, wake, true);
+})();
+</script>
 	</head>
 	<body>
 		<canvas id="canvas">
