@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1798328559|2836156';
+const CACHE_VERSION = '1798346555|2764196';
 /** @type {string} */
 const CACHE_PREFIX = '라듀랜드 3D 메타버스-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
