@@ -105,7 +105,7 @@ addEventListener('DOMContentLoaded', () => {
 		const part = bar.hasAttribute('value') ? Math.floor(bar.value / bar.max * 100) : 0;
 		const note = bar.style.display === 'none' ? '' : window.ladueNote || ''; // 확인하는 동안 저장된 옛 버전의 숫자가 먼저 보이지 않게 한다
 		bar.style.opacity = note ? 0 : 1;
-		text.textContent = bar.style.display === 'none' ? '' : note || (part < 100 ? (window.ladueNew ? '새 버전을 받는 중 ' : '정원을 받는 중 ') + part + '%' : '거의 다 됐어요…');
+		text.textContent = bar.style.display === 'none' ? '' : note || (part < 100 ? (window.ladueNew ? '새 버전을 받는 중 ' : '정원을 받는 중 ') + part + '%' + (part < 90 ? '' : ' · 거의 다 됐어요. 잠시 멈춘 듯 보여도 기다려 주세요') : '정원을 꾸미는 중이에요… 1분쯤 멈춘 듯 보일 수 있어요');
 	};
 	new MutationObserver(show).observe(bar, { attributes: true }); // 막대가 움직일 때마다
 	show();
@@ -177,7 +177,7 @@ window.addEventListener('webglcontextlost', function (ev) {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":90553608,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":92679208,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
