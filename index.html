@@ -93,17 +93,20 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <link rel="manifest" href="index.manifest.json">
-<style>progress { accent-color: #3f6b3a; } #percent { position: absolute; left: 0; right: 0; bottom: calc(10% - 34px); text-align: center; color: #3f6b3a; font: 600 15px sans-serif; }</style>
+<style>progress { accent-color: #3f6b3a; } #percent { position: absolute; left: 0; right: 0; bottom: calc(10% - 34px); text-align: center; color: #3f6b3a; font: 600 15px sans-serif; } #status { visibility: visible !important; } #busy { position: absolute; left: calc(50% - 14px); bottom: calc(10% + 18px); width: 28px; height: 28px; box-sizing: border-box; border: 4px solid #cfe0bd; border-top-color: #3f6b3a; border-radius: 50%; animation: busy 1.1s linear infinite; will-change: transform; } @keyframes busy { to { transform: rotate(360deg); } }</style>
 <script>
 // 처음 받는 양이 많아(약 100MB) 얼마나 왔는지 숫자로도 보인다
 addEventListener('DOMContentLoaded', () => {
 	const bar = document.getElementById('status-progress');
 	const text = document.createElement('div');
 	text.id = 'percent';
-	bar.after(text);
+	const busy = document.createElement('div'); // 계산하느라 화면이 멈춘 동안에도 돌아서 꺼진 줄 알지 않게
+	busy.id = 'busy';
+	bar.after(text, busy);
 	const show = window.ladueShow = () => {
 		const part = bar.hasAttribute('value') ? Math.floor(bar.value / bar.max * 100) : 0;
 		const note = bar.style.display === 'none' ? '' : window.ladueNote || ''; // 확인하는 동안 저장된 옛 버전의 숫자가 먼저 보이지 않게 한다
+		busy.hidden = bar.style.display === 'none';
 		bar.style.opacity = note ? 0 : 1;
 		text.textContent = bar.style.display === 'none' ? '' : note || (part < 100 ? (window.ladueNew ? '새 버전을 받는 중 ' : '정원을 받는 중 ') + part + '%' + (part < 90 ? '' : ' · 거의 다 됐어요. 잠시 멈춘 듯 보여도 기다려 주세요') : '정원을 꾸미는 중이에요… 1분쯤 멈춘 듯 보일 수 있어요');
 	};
@@ -177,7 +180,7 @@ window.addEventListener('webglcontextlost', function (ev) {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":93164356,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":93426844,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
