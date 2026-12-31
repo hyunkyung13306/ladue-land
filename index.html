@@ -93,7 +93,22 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <link rel="manifest" href="index.manifest.json">
-<style>progress { accent-color: #3f6b3a; }</style>
+<style>progress { accent-color: #3f6b3a; } #percent { position: absolute; left: 0; right: 0; bottom: calc(10% - 34px); text-align: center; color: #3f6b3a; font: 600 15px sans-serif; }</style>
+<script>
+// 처음 받는 양이 많아(약 100MB) 얼마나 왔는지 숫자로도 보인다
+addEventListener('DOMContentLoaded', () => {
+	const bar = document.getElementById('status-progress');
+	const text = document.createElement('div');
+	text.id = 'percent';
+	bar.after(text);
+	const show = () => {
+		const part = bar.hasAttribute('value') ? Math.floor(bar.value / bar.max * 100) : 0;
+		text.textContent = bar.style.display === 'none' ? '' : part < 100 ? '정원을 받는 중 ' + part + '%' : '거의 다 됐어요…';
+	};
+	new MutationObserver(show).observe(bar, { attributes: true }); // 막대가 움직일 때마다
+	show();
+});
+</script>
 <script>
 // 아이폰: 무음 모드여도 음악이 나오게 하고, 앱을 벗어나면 멈췄다가 돌아오면 잇는다
 (() => {
@@ -157,7 +172,7 @@ window.addEventListener('webglcontextlost', function (ev) {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":89890024,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":89891320,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
