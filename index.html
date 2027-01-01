@@ -105,7 +105,7 @@ addEventListener('DOMContentLoaded', () => {
 	bar.after(text, busy);
 	const show = window.ladueShow = () => {
 		const part = bar.hasAttribute('value') ? Math.floor(bar.value / bar.max * 100) : 0;
-		const note = bar.style.display === 'none' ? '' : window.ladueNote || ''; // 확인하는 동안 저장된 옛 버전의 숫자가 먼저 보이지 않게 한다
+		const note = bar.style.display === 'none' ? '' : window.ladueNote || window.ladueGet || ''; // 확인하는 동안 저장된 옛 버전의 숫자가 먼저 보이지 않게 한다
 		busy.hidden = bar.style.display === 'none';
 		bar.style.opacity = note ? 0 : 1;
 		text.textContent = bar.style.display === 'none' ? '' : note || (part < 100 ? (window.ladueNew ? '새 버전을 받는 중 ' : '정원을 받는 중 ') + part + '%' + (part < 90 ? '' : ' · 거의 다 됐어요. 잠시 멈춘 듯 보여도 기다려 주세요') : '정원을 꾸미는 중이에요… 1분쯤 멈춘 듯 보일 수 있어요');
@@ -113,6 +113,116 @@ addEventListener('DOMContentLoaded', () => {
 	new MutationObserver(show).observe(bar, { attributes: true }); // 막대가 움직일 때마다
 	show();
 });
+</script>
+<script>
+// 게임 파일을 조각으로 받는다(tools/split_web.mjs). 받아 둔 조각은 다시 받지 않으니 새 버전은 바뀐 만큼만 받는다.
+// 조각을 못 쓰면 원래대로 통째로 받는다
+(() => {
+	const real = window.fetch.bind(window), STORE = 'ladue-parts', MB = 1048576;
+	const text = (n) => (n / MB).toFixed(n < 10 * MB ? 1 : 0) + 'MB';
+	const open = () => caches.open(STORE).catch(() => null);
+	const list = async (tries = 3) => { // 잠깐 끊긴 탓에 통째로 받게 되지 않도록 다시 해 본다
+		try { const r = await real('parts.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw Error('parts'); return await r.json(); } catch (e) { if (tries < 2) throw e; await new Promise((ok) => setTimeout(ok, 1000)); return list(tries - 1); }
+	};
+	const name = async (buf) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+	const check = async (id, buf) => !window.crypto?.subtle || await name(buf) === id.split('.')[0];
+	// 조각을 쓰기 전 버전이 통째로 저장해 둔 파일(서비스 워커가 old/ 로 옮겨 둔다)에서 같은 조각을 꺼낸다. 자르는 법은 split_web.mjs 와 같다
+	const reuse = async (files, store) => {
+		for (const [file, { parts }] of Object.entries(files)) {
+			const old = await store.match('old/' + file);
+			if (!old) continue;
+			window.ladueGet = '받아 둔 파일을 살펴보는 중…';
+			window.ladueShow?.();
+			const b = new Uint8Array(await old.arrayBuffer()), ids = new Map(parts.map((p) => [p[0].split('.')[0], p[0]])), gear = new Uint32Array(256);
+			for (let i = 0, s = 1; i < 256; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; gear[i] = s ^ (s >>> 13); }
+			const jobs = [];
+			for (let i = 0, from = 0, h = 0; i < b.length; i++) {
+				h = ((h << 1) + gear[b[i]]) >>> 0;
+				const n = i + 1 - from;
+				if (i + 1 < b.length && (file !== 'index.pck' || n < 262144 && (n < 16384 || (h & 0xffff0000) !== 0))) continue;
+				const part = b.slice(from, i + 1);
+				jobs.push(name(part).then((sum) => ids.has(sum) && store.put('parts/' + ids.get(sum), new Response(part))));
+				from = i + 1; h = 0;
+				if (jobs.length === 48 || from === b.length) await Promise.all(jobs.splice(0));
+			}
+			await store.delete('old/' + file);
+		}
+	};
+	// 없는 조각만 나란히 받아 둔다. seen(받은 바이트) 를 부른다
+	const fill = async (want, store, keep, lanes, seen) => {
+		const queue = [...want];
+		await Promise.all(Array.from({ length: lanes }, async () => {
+			for (let part; (part = queue.shift());) {
+				for (let tries = 0; ; tries++) {
+					let got = 0;
+					try {
+						const r = await real('parts/' + part[0]);
+						if (!r.ok) throw Error(part[0]);
+						const bits = [];
+						for (let reader = r.body.getReader(), one; !(one = await reader.read()).done;) { bits.push(one.value); got += one.value.length; seen?.(one.value.length); }
+						const buf = await new Blob(bits).arrayBuffer();
+						if (buf.byteLength !== part[1] || !await check(part[0], buf)) throw Error('broken ' + part[0]);
+						let saved = false;
+						if (store) try { await store.put('parts/' + part[0], new Response(buf)); saved = true; } catch (e) {} // 저장 공간이 모자라면 이번만 쓴다
+						if (!saved) keep?.set(part[0], buf);
+						break;
+					} catch (e) {
+						seen?.(-got);
+						if (tries >= 5) throw e;
+						await new Promise((ok) => setTimeout(ok, 800 * (tries + 1)));
+					}
+				}
+			}
+		}));
+	};
+	const missing = async (all, store) => {
+		const have = new Set(store ? (await store.keys()).map((r) => r.url.split('/').pop()) : []), once = new Set();
+		return [have, all.filter((p) => !have.has(p[0]) && !once.has(p[0]) && once.add(p[0]))];
+	};
+	let ready;
+	const prepare = () => ready ??= (async () => {
+		const files = await list(), store = await open(), keep = new Map();
+		if (store) await reuse(files, store).catch(() => {});
+		const all = Object.values(files).flatMap((f) => f.parts);
+		const [have, want] = await missing(all, store);
+		const total = want.reduce((n, p) => n + p[1], 0), start = performance.now();
+		let got = 0, shown = 0;
+		const say = () => {
+			const sec = (performance.now() - start) / 1000, speed = got / Math.max(sec, 0.1), left = Math.ceil((total - got) / Math.max(speed, 1));
+			if (performance.now() - shown < 300) return;
+			shown = performance.now();
+			window.ladueGet = (have.size ? '바뀐 것만 받는 중 ' : '정원을 받는 중 ') + Math.min(99, Math.floor(got / total * 100)) + '% · ' + text(got) + ' / ' + text(total) + (sec < 2 ? '' : ' · 초당 ' + text(speed) + ' · ' + (left < 60 ? left + '초' : Math.ceil(left / 60) + '분') + ' 남음');
+			window.ladueShow?.();
+		};
+		try {
+			if (total) { say(); await fill(want, store, keep, 10, (n) => { got += n; say(); }); }
+		} finally { window.ladueGet = ''; window.ladueShow?.(); }
+		const now = new Set(all.map((p) => p[0]));
+		if (store) for (const id of have) if (!now.has(id)) store.delete('parts/' + id); // 옛 버전 조각
+		return { files, store, keep };
+	})();
+	const whole = async (name) => {
+		const { files, store, keep } = await prepare();
+		const file = files[name];
+		let i = 0;
+		return new Response(new ReadableStream({ async pull(out) {
+			if (i === file.parts.length) return out.close();
+			const id = file.parts[i++][0];
+			const buf = keep.get(id) || await (await store.match('parts/' + id)).arrayBuffer();
+			out.enqueue(new Uint8Array(buf));
+		} }), { headers: { 'Content-Type': file.type } });
+	};
+	window.fetch = (what, how) => {
+		const name = typeof what === 'string' ? what : '';
+		if (name !== 'index.pck' && name !== 'index.wasm') return real(what, how);
+		return whole(name).catch((e) => { console.warn('조각으로 받지 못해 통째로 받는다', e); return real(what, how); });
+	};
+	// 노는 동안 새 버전이 나오면 뒤에서 미리 받아 둔다. 다음에 켤 때 기다리지 않는다
+	setInterval(async () => {
+		if (document.hidden || !ready) return;
+		try { const store = await open(); if (store) await fill((await missing(Object.values(await list()).flatMap((f) => f.parts), store))[1], store, null, 2); } catch (e) {}
+	}, 600000);
+})();
 </script>
 <script>
 // 아이폰: 무음 모드여도 음악이 나오게 하고, 앱을 벗어나면 멈췄다가 돌아오면 잇는다
@@ -180,7 +290,7 @@ window.addEventListener('webglcontextlost', function (ev) {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":96793112,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":96809716,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 

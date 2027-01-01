@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1798759387|3816522';
+const CACHE_VERSION = '1798769203|4002748';
 /** @type {string} */
 const CACHE_PREFIX = '라듀랜드 3D 메타버스-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -28,7 +28,7 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(caches.keys().then(
 		function (keys) {
 			// Remove old caches.
-			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)));
+			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => keepOld(key).then(() => caches.delete(key))));
 		}
 	).then(function () {
 		// Enable navigation preload if available.
@@ -164,3 +164,13 @@ self.addEventListener('message', (event) => {
 	});
 });
 
+
+async function keepOld(key) {
+	try {
+		const from = await caches.open(key), to = await caches.open('ladue-parts');
+		for (const file of ['index.pck', 'index.wasm']) {
+			const old = await from.match(file);
+			if (old) await to.put('old/' + file, old);
+		}
+	} catch (e) {} // 자리가 모자라면 새로 받는다
+}
